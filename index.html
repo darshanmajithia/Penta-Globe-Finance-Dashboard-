@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finance Manager — KPI Command Centre</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;500;600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0D0F14;
+    --surface: #13161D;
+    --surface2: #1A1E28;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #F0F2F7;
+    --muted: #7A8099;
+    --accent: #4F8EF7;
+    --accent2: #00C896;
+    --warn: #F5A623;
+    --danger: #F25C54;
+    --purple: #A78BFA;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --display: 'Syne', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 13px; min-height: 100vh; }
+
+  /* TOPBAR */
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 28px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .topbar-left { display: flex; align-items: center; gap: 16px; }
+  .logo { font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: -0.3px; }
+  .logo span { color: var(--accent); }
+  .period-tabs { display: flex; gap: 2px; background: var(--bg); border-radius: 6px; padding: 3px; }
+  .tab { padding: 4px 12px; border-radius: 4px; font-size: 11px; font-weight: 500; color: var(--muted); cursor: pointer; font-family: var(--mono); transition: all 0.15s; }
+  .tab.active { background: var(--surface2); color: var(--text); }
+  .topbar-right { display: flex; align-items: center; gap: 20px; }
+  .last-updated { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .export-btn { padding: 6px 14px; border-radius: 5px; border: 1px solid var(--border2); background: transparent; color: var(--text); font-size: 11px; font-family: var(--mono); cursor: pointer; transition: all 0.15s; }
+  .export-btn:hover { background: var(--surface2); }
+
+  /* LAYOUT */
+  .shell { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 49px); }
+
+  /* SIDEBAR */
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 20px 0; }
+  .sidebar-section { padding: 0 16px; margin-bottom: 24px; }
+  .sidebar-label { font-size: 10px; font-weight: 500; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; padding: 0 4px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 6px; cursor: pointer; color: var(--muted); font-size: 12px; transition: all 0.15s; margin-bottom: 2px; }
+  .nav-item.active { background: rgba(79,142,247,0.12); color: var(--accent); }
+  .nav-item:hover:not(.active) { background: var(--surface2); color: var(--text); }
+  .nav-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .d-blue { background: var(--accent); }
+  .d-green { background: var(--accent2); }
+  .d-amber { background: var(--warn); }
+  .d-red { background: var(--danger); }
+  .d-purple { background: var(--purple); }
+
+  .entity-pills { display: flex; flex-direction: column; gap: 4px; padding: 0 4px; }
+  .e-pill { padding: 6px 10px; border-radius: 5px; font-size: 11px; font-family: var(--mono); cursor: pointer; border: 1px solid transparent; transition: all 0.15s; }
+  .e-pill.active { border-color: var(--accent); color: var(--accent); background: rgba(79,142,247,0.08); }
+  .e-pill:not(.active) { color: var(--muted); }
+  .e-pill:hover:not(.active) { color: var(--text); background: var(--surface2); }
+
+  .health-score { margin: 0 16px; background: var(--surface2); border-radius: 8px; padding: 14px; border: 1px solid var(--border); }
+  .hs-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; }
+  .hs-number { font-family: var(--display); font-size: 36px; font-weight: 700; color: var(--accent2); line-height: 1; margin-bottom: 4px; }
+  .hs-sub { font-size: 11px; color: var(--muted); }
+  .hs-bar-bg { height: 4px; background: var(--border2); border-radius: 2px; margin-top: 10px; }
+  .hs-bar-fill { height: 4px; background: var(--accent2); border-radius: 2px; width: 78%; }
+
+  /* MAIN */
+  .main { padding: 24px 28px; overflow-y: auto; }
+  .page-title { font-family: var(--display); font-size: 20px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .page-sub { font-size: 12px; color: var(--muted); margin-bottom: 24px; }
+
+  /* KPI ROW */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; position: relative; overflow: hidden; transition: border-color 0.15s; }
+  .kpi-card:hover { border-color: var(--border2); }
+  .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .kpi-card.blue::before { background: var(--accent); }
+  .kpi-card.green::before { background: var(--accent2); }
+  .kpi-card.amber::before { background: var(--warn); }
+  .kpi-card.red::before { background: var(--danger); }
+  .kpi-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 10px; }
+  .kpi-value { font-family: var(--display); font-size: 26px; font-weight: 600; color: var(--text); line-height: 1; margin-bottom: 8px; }
+  .kpi-delta { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 11px; }
+  .delta-up { color: var(--accent2); }
+  .delta-down { color: var(--danger); }
+  .delta-warn { color: var(--warn); }
+  .kpi-sub { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* CHARTS ROW */
+  .charts-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+  .chart-card.full { grid-column: 1 / -1; }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .card-title { font-family: var(--display); font-size: 13px; font-weight: 600; color: var(--text); }
+  .card-badge { font-family: var(--mono); font-size: 10px; padding: 3px 8px; border-radius: 4px; }
+  .cb-blue { background: rgba(79,142,247,0.12); color: var(--accent); }
+  .cb-green { background: rgba(0,200,150,0.12); color: var(--accent2); }
+  .cb-amber { background: rgba(245,166,35,0.12); color: var(--warn); }
+  .chart-wrap { position: relative; }
+
+  /* BOTTOM ROW */
+  .bottom-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+
+  /* TABLES */
+  .mini-table { width: 100%; border-collapse: collapse; }
+  .mini-table th { font-size: 10px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; padding: 0 0 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  .mini-table td { padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--text); vertical-align: middle; }
+  .mini-table tr:last-child td { border-bottom: none; }
+  .status-pill { font-size: 10px; padding: 2px 7px; border-radius: 3px; font-family: var(--mono); }
+  .sp-green { background: rgba(0,200,150,0.12); color: var(--accent2); }
+  .sp-amber { background: rgba(245,166,35,0.12); color: var(--warn); }
+  .sp-red { background: rgba(242,92,84,0.12); color: var(--danger); }
+  .sp-blue { background: rgba(79,142,247,0.12); color: var(--accent); }
+  .progress-bar-bg { height: 4px; background: var(--border2); border-radius: 2px; width: 80px; }
+  .progress-bar-fill { height: 4px; border-radius: 2px; }
+
+  /* AP AGING */
+  .aging-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .aging-row:last-child { border-bottom: none; }
+  .aging-bucket { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .aging-amount { font-size: 12px; color: var(--text); font-weight: 500; }
+  .aging-bar-wrap { flex: 1; margin: 0 12px; }
+  .aging-bar { height: 3px; border-radius: 2px; }
+
+  /* CLOSE STATUS */
+  .close-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .close-item:last-child { border-bottom: none; }
+  .close-task { font-size: 12px; color: var(--text); }
+  .close-owner { font-size: 10px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+  .check-icon { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9px; flex-shrink: 0; }
+  .check-done { background: rgba(0,200,150,0.15); color: var(--accent2); }
+  .check-wip { background: rgba(245,166,35,0.15); color: var(--warn); }
+  .check-open { background: rgba(122,128,153,0.15); color: var(--muted); }
+
+  /* AUDIT FINDINGS */
+  .finding-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .finding-row:last-child { border-bottom: none; }
+  .finding-sev { font-size: 10px; padding: 2px 6px; border-radius: 3px; font-family: var(--mono); flex-shrink: 0; margin-top: 1px; }
+  .finding-text { font-size: 12px; color: var(--text); line-height: 1.5; }
+  .finding-date { font-size: 10px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+
+  /* WATERFALL */
+  .wf-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; }
+  .wf-label { font-size: 11px; color: var(--muted); width: 110px; }
+  .wf-bar-area { flex: 1; margin: 0 10px; position: relative; height: 14px; }
+  .wf-bar { height: 14px; border-radius: 2px; position: absolute; }
+  .wf-value { font-family: var(--mono); font-size: 11px; color: var(--text); text-align: right; width: 60px; }
+  .wf-divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-row, .bottom-row { grid-template-columns: 1fr; }
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  .kpi-card { animation: fadeUp 0.4s ease both; }
+  .kpi-card:nth-child(1) { animation-delay: 0.05s; }
+  .kpi-card:nth-child(2) { animation-delay: 0.1s; }
+  .kpi-card:nth-child(3) { animation-delay: 0.15s; }
+  .kpi-card:nth-child(4) { animation-delay: 0.2s; }
+  .chart-card { animation: fadeUp 0.4s ease 0.2s both; }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">Finance<span>OS</span></div>
+    <div class="period-tabs">
+      <div class="tab" onclick="setPeriod(this,'WTD')">WTD</div>
+      <div class="tab active" onclick="setPeriod(this,'MTD')">MTD</div>
+      <div class="tab" onclick="setPeriod(this,'QTD')">QTD</div>
+      <div class="tab" onclick="setPeriod(this,'YTD')">YTD</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="last-updated">Updated: Apr 2026 | FY2026</div>
+    <button class="export-btn" onclick="window.print()">↓ Export</button>
+  </div>
+</div>
+
+<div class="shell">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Views</div>
+      <div class="nav-item active"><div class="nav-dot d-blue"></div>Command Centre</div>
+      <div class="nav-item"><div class="nav-dot d-green"></div>Budget vs Actual</div>
+      <div class="nav-item"><div class="nav-dot d-amber"></div>Cash Flow</div>
+      <div class="nav-item"><div class="nav-dot d-red"></div>AP / AR Aging</div>
+      <div class="nav-item"><div class="nav-dot d-purple"></div>Audit Tracker</div>
+      <div class="nav-item"><div class="nav-dot d-blue"></div>Month-End Close</div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Entity</div>
+      <div class="entity-pills">
+        <div class="e-pill active">Group Consolidated</div>
+        <div class="e-pill">UAE — HoldCo</div>
+        <div class="e-pill">KSA — OpCo</div>
+        <div class="e-pill">Project Co.</div>
+      </div>
+    </div>
+
+    <div class="health-score">
+      <div class="hs-label">Finance Health Score</div>
+      <div class="hs-number">78</div>
+      <div class="hs-sub">/ 100 &nbsp;·&nbsp; +4 vs last month</div>
+      <div class="hs-bar-bg"><div class="hs-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="page-title">Finance Manager — KPI Command Centre</div>
+    <div class="page-sub">Group consolidated view &nbsp;·&nbsp; April 2026 &nbsp;·&nbsp; All figures in AED '000</div>
+
+    <!-- KPI CARDS -->
+    <div class="kpi-grid">
+      <div class="kpi-card blue">
+        <div class="kpi-label">Revenue (MTD)</div>
+        <div class="kpi-value">4,820</div>
+        <div class="kpi-delta"><span class="delta-up">↑ 6.2%</span><span style="color:var(--muted)">vs budget</span></div>
+        <div class="kpi-sub">Budget: 4,537</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-label">EBITDA Margin</div>
+        <div class="kpi-value">18.4%</div>
+        <div class="kpi-delta"><span class="delta-up">↑ 1.1pp</span><span style="color:var(--muted)">vs prior month</span></div>
+        <div class="kpi-sub">Target: 17.5%</div>
+      </div>
+      <div class="kpi-card amber">
+        <div class="kpi-label">Cash & Equivalents</div>
+        <div class="kpi-value">2,140</div>
+        <div class="kpi-delta"><span class="delta-warn">▼ 180</span><span style="color:var(--muted)">vs last month</span></div>
+        <div class="kpi-sub">Min threshold: 1,500</div>
+      </div>
+      <div class="kpi-card red">
+        <div class="kpi-label">Overdue AP (>60d)</div>
+        <div class="kpi-value">347</div>
+        <div class="kpi-delta"><span class="delta-down">↑ 52</span><span style="color:var(--muted)">vs prior month</span></div>
+        <div class="kpi-sub">Action required</div>
+      </div>
+    </div>
+
+    <!-- CHARTS ROW 1 -->
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="card-header">
+          <div class="card-title">Budget vs Actual vs Forecast — Monthly</div>
+          <div class="card-badge cb-blue">Revenue + Cost</div>
+        </div>
+        <div class="chart-wrap" style="height:200px">
+          <canvas id="budgetChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="card-header">
+          <div class="card-title">Cost Mix</div>
+          <div class="card-badge cb-amber">MTD</div>
+        </div>
+        <div class="chart-wrap" style="height:200px">
+          <canvas id="costDonut"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM ROW -->
+    <div class="bottom-row">
+
+      <!-- WORKING CAPITAL / CASH WATERFALL -->
+      <div class="chart-card">
+        <div class="card-header">
+          <div class="card-title">Cash Flow Waterfall</div>
+          <div class="card-badge cb-blue">MTD</div>
+        </div>
+        <div class="wf-row">
+          <div class="wf-label">Opening</div>
+          <div class="wf-bar-area"><div class="wf-bar" style="background:var(--accent);width:100%;"></div></div>
+          <div class="wf-value">2,320</div>
+        </div>
+        <div class="wf-row">
+          <div class="wf-label">Collections</div>
+          <div class="wf-bar-area"><div class="wf-bar" style="background:var(--accent2);width:88%;"></div></div>
+          <div class="wf-value" style="color:var(--accent2)">+3,950</div>
+        </div>
+        <div class="wf-row">
+          <div class="wf-label">Vendor Pmts</div>
+          <div class="wf-bar-area"><div class="wf-bar" style="background:var(--danger);width:72%;left:28%;"></div></div>
+          <div class="wf-value" style="color:var(--danger)">−3,210</div>
+        </div>
+        <div class="wf-row">
+          <div class="wf-label">Payroll</div>
+          <div class="wf-bar-area"><div class="wf-bar" style="background:var(--danger);width:20%;left:80%;"></div></div>
+          <div class="wf-value" style="color:var(--danger)">−680</div>
+        </div>
+        <div class="wf-row">
+          <div class="wf-label">Capex</div>
+          <div class="wf-bar-area"><div class="wf-bar" style="background:var(--warn);width:8%;left:92%;"></div></div>
+          <div class="wf-value" style="color:var(--warn)">−240</div>
+        </div>
+        <div class="wf-divider"></div>
+        <div class="wf-row">
+          <div class="wf-label" style="font-weight:500;color:var(--text)">Closing</div>
+          <div class="wf-bar-area"><div class="wf-bar" style="background:var(--accent2);width:46%;"></div></div>
+          <div class="wf-value" style="color:var(--accent2);font-weight:500">2,140</div>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted)"><div style="width:8px;height:8px;border-radius:2px;background:var(--accent);"></div>DSO: 34d</div>
+          <div style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted)"><div style="width:8px;height:8px;border-radius:2px;background:var(--warn);"></div>DPO: 28d</div>
+          <div style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted)"><div style="width:8px;height:8px;border-radius:2px;background:var(--accent2);"></div>CCC: 6d</div>
+        </div>
+      </div>
+
+      <!-- AP AGING -->
+      <div class="chart-card">
+        <div class="card-header">
+          <div class="card-title">AP Aging</div>
+          <div class="card-badge cb-amber">AED '000</div>
+        </div>
+        <div class="aging-row">
+          <div class="aging-bucket">Current</div>
+          <div class="aging-bar-wrap"><div class="aging-bar" style="background:var(--accent2);width:100%;"></div></div>
+          <div class="aging-amount">820</div>
+        </div>
+        <div class="aging-row">
+          <div class="aging-bucket">1–30 days</div>
+          <div class="aging-bar-wrap"><div class="aging-bar" style="background:var(--accent);width:72%;"></div></div>
+          <div class="aging-amount">594</div>
+        </div>
+        <div class="aging-row">
+          <div class="aging-bucket">31–60 days</div>
+          <div class="aging-bar-wrap"><div class="aging-bar" style="background:var(--warn);width:42%;"></div></div>
+          <div class="aging-amount">344</div>
+        </div>
+        <div class="aging-row">
+          <div class="aging-bucket">61–90 days</div>
+          <div class="aging-bar-wrap"><div class="aging-bar" style="background:var(--danger);width:28%;"></div></div>
+          <div class="aging-amount">228</div>
+        </div>
+        <div class="aging-row">
+          <div class="aging-bucket">&gt;90 days</div>
+          <div class="aging-bar-wrap"><div class="aging-bar" style="background:var(--danger);opacity:0.6;width:15%;"></div></div>
+          <div class="aging-amount">119</div>
+        </div>
+        <div style="margin-top:14px;">
+          <div class="card-title" style="margin-bottom:10px;">AR Aging</div>
+          <div class="aging-row">
+            <div class="aging-bucket">Current</div>
+            <div class="aging-bar-wrap"><div class="aging-bar" style="background:var(--accent2);width:100%;"></div></div>
+            <div class="aging-amount">1,140</div>
+          </div>
+          <div class="aging-row">
+            <div class="aging-bucket">1–30 days</div>
+            <div class="aging-bar-wrap"><div class="aging-bar" style="background:var(--accent);width:55%;"></div></div>
+            <div class="aging-amount">628</div>
+          </div>
+          <div class="aging-row">
+            <div class="aging-bucket">31–60 days</div>
+            <div class="aging-bar-wrap"><div class="aging-bar" style="background:var(--warn);width:30%;"></div></div>
+            <div class="aging-amount">342</div>
+          </div>
+          <div class="aging-row">
+            <div class="aging-bucket">&gt;60 days</div>
+            <div class="aging-bar-wrap"><div class="aging-bar" style="background:var(--danger);width:18%;"></div></div>
+            <div class="aging-amount">205</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MONTH-END CLOSE + AUDIT -->
+      <div class="chart-card">
+        <div class="card-header">
+          <div class="card-title">Month-End Close Status</div>
+          <div class="card-badge cb-green">Apr 2026</div>
+        </div>
+        <div class="close-item">
+          <div><div class="close-task">Bank reconciliations</div><div class="close-owner">Finance Team · D+1</div></div>
+          <div class="check-icon check-done">✓</div>
+        </div>
+        <div class="close-item">
+          <div><div class="close-task">Intercompany eliminations</div><div class="close-owner">Finance Team · D+2</div></div>
+          <div class="check-icon check-done">✓</div>
+        </div>
+        <div class="close-item">
+          <div><div class="close-task">Revenue recognition (IFRS 15)</div><div class="close-owner">FBP · D+3</div></div>
+          <div class="check-icon check-done">✓</div>
+        </div>
+        <div class="close-item">
+          <div><div class="close-task">Prepayments & accruals</div><div class="close-owner">Finance Team · D+3</div></div>
+          <div class="check-icon check-wip">~</div>
+        </div>
+        <div class="close-item">
+          <div><div class="close-task">Variance analysis pack</div><div class="close-owner">FBP · D+5</div></div>
+          <div class="check-icon check-wip">~</div>
+        </div>
+        <div class="close-item">
+          <div><div class="close-task">Management pack to CFO</div><div class="close-owner">FBP · D+6</div></div>
+          <div class="check-icon check-open">○</div>
+        </div>
+        <div style="margin-top:16px; border-top: 1px solid var(--border); padding-top:14px;">
+          <div class="card-title" style="margin-bottom:10px;">Audit Findings Tracker</div>
+          <div class="finding-row">
+            <div class="finding-sev sp-amber">MED</div>
+            <div><div class="finding-text">AP approval workflow bypass — 3 invoices</div><div class="finding-date">Raised: Mar 2026 · Owner: Finance</div></div>
+          </div>
+          <div class="finding-row">
+            <div class="finding-sev sp-green">LOW</div>
+            <div><div class="finding-text">Fixed asset register — 2 items untagged</div><div class="finding-date">Raised: Feb 2026 · Owner: Finance</div></div>
+          </div>
+          <div class="finding-row">
+            <div class="finding-sev sp-green">LOW</div>
+            <div><div class="finding-text">Petty cash reconciliation delay &gt;5 days</div><div class="finding-date">Raised: Apr 2026 · Owner: Finance</div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- VARIANCE TABLE -->
+    <div class="chart-card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <div class="card-title">Department Budget vs Actual — MTD</div>
+        <div class="card-badge cb-blue">AED '000</div>
+      </div>
+      <table class="mini-table">
+        <thead>
+          <tr>
+            <th>Department</th>
+            <th>Budget</th>
+            <th>Actual</th>
+            <th>Variance</th>
+            <th>% Var</th>
+            <th>Progress</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Projects — UAE</td>
+            <td>1,820</td>
+            <td>1,740</td>
+            <td style="color:var(--accent2)">−80</td>
+            <td style="color:var(--accent2)">−4.4%</td>
+            <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="background:var(--accent2);width:96%;"></div></div></td>
+            <td><span class="status-pill sp-green">On track</span></td>
+          </tr>
+          <tr>
+            <td>Projects — KSA</td>
+            <td>1,200</td>
+            <td>1,380</td>
+            <td style="color:var(--danger)">+180</td>
+            <td style="color:var(--danger)">+15.0%</td>
+            <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="background:var(--danger);width:100%;"></div></div></td>
+            <td><span class="status-pill sp-red">Over budget</span></td>
+          </tr>
+          <tr>
+            <td>G&A / Overhead</td>
+            <td>680</td>
+            <td>640</td>
+            <td style="color:var(--accent2)">−40</td>
+            <td style="color:var(--accent2)">−5.9%</td>
+            <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="background:var(--accent2);width:94%;"></div></div></td>
+            <td><span class="status-pill sp-green">On track</span></td>
+          </tr>
+          <tr>
+            <td>Procurement</td>
+            <td>540</td>
+            <td>570</td>
+            <td style="color:var(--warn)">+30</td>
+            <td style="color:var(--warn)">+5.6%</td>
+            <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="background:var(--warn);width:100%;"></div></div></td>
+            <td><span class="status-pill sp-amber">Watch</span></td>
+          </tr>
+          <tr>
+            <td>Finance & Admin</td>
+            <td>297</td>
+            <td>280</td>
+            <td style="color:var(--accent2)">−17</td>
+            <td style="color:var(--accent2)">−5.7%</td>
+            <td><div class="progress-bar-bg"><div class="progress-bar-fill" style="background:var(--accent2);width:94%;"></div></div></td>
+            <td><span class="status-pill sp-green">On track</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /shell -->
+
+<script>
+// Period tab toggle
+function setPeriod(el, period) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// Budget vs Actual Chart
+const bCtx = document.getElementById('budgetChart').getContext('2d');
+new Chart(bCtx, {
+  type: 'bar',
+  data: {
+    labels: ['Nov','Dec','Jan','Feb','Mar','Apr'],
+    datasets: [
+      {
+        label: 'Budget',
+        data: [4200, 3800, 4100, 4300, 4537, 4537],
+        backgroundColor: 'rgba(79,142,247,0.15)',
+        borderColor: 'rgba(79,142,247,0.5)',
+        borderWidth: 1,
+        borderRadius: 3
+      },
+      {
+        label: 'Actual',
+        data: [4050, 3920, 4280, 4190, 4610, 4820],
+        backgroundColor: 'rgba(79,142,247,0.55)',
+        borderColor: 'rgba(79,142,247,0.9)',
+        borderWidth: 1,
+        borderRadius: 3
+      },
+      {
+        label: 'Forecast',
+        data: [null, null, null, null, null, null, 4700, 4850, 5100],
+        type: 'line',
+        borderColor: 'rgba(0,200,150,0.7)',
+        borderDash: [4,3],
+        pointRadius: 3,
+        pointBackgroundColor: 'rgba(0,200,150,0.7)',
+        fill: false,
+        tension: 0.3
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        labels: { color: '#7A8099', font: { size: 10, family: 'DM Mono' }, boxWidth: 10, padding: 14 }
+      },
+      tooltip: {
+        backgroundColor: '#1A1E28',
+        borderColor: 'rgba(255,255,255,0.1)',
+        borderWidth: 1,
+        titleColor: '#F0F2F7',
+        bodyColor: '#7A8099',
+        callbacks: {
+          label: ctx => ` AED ${ctx.raw?.toLocaleString() ?? ''}`
+        }
+      }
+    },
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#7A8099', font: { size: 10, family: 'DM Mono' } } },
+      y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#7A8099', font: { size: 10, family: 'DM Mono' }, callback: v => v >= 1000 ? (v/1000).toFixed(0)+'K' : v } }
+    }
+  }
+});
+
+// Cost Donut
+const dCtx = document.getElementById('costDonut').getContext('2d');
+new Chart(dCtx, {
+  type: 'doughnut',
+  data: {
+    labels: ['Direct Project', 'Payroll', 'Procurement', 'G&A', 'Finance & Admin'],
+    datasets: [{
+      data: [38, 28, 16, 12, 6],
+      backgroundColor: ['#4F8EF7','#00C896','#F5A623','#A78BFA','#F25C54'],
+      borderWidth: 0,
+      hoverOffset: 6
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '68%',
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: { color: '#7A8099', font: { size: 10, family: 'DM Mono' }, boxWidth: 8, padding: 10 }
+      },
+      tooltip: {
+        backgroundColor: '#1A1E28',
+        borderColor: 'rgba(255,255,255,0.1)',
+        borderWidth: 1,
+        titleColor: '#F0F2F7',
+        bodyColor: '#7A8099',
+        callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}%` }
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
